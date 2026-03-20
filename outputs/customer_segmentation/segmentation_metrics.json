@@ -1,0 +1,38 @@
+{
+    "input_file": "D:\\LPLP\\PROJECTS\\Customer_Segmentation\\customer_features_ml.csv",
+    "output_dir": "D:\\LPLP\\PROJECTS\\Customer_Segmentation\\Face_2_Python\\Outputs\\customer_segmentation",
+    "n_rows": 96096,
+    "n_columns": 23,
+    "n_clusters": 4,
+    "silhouette_score": 0.6750609888890838,
+    "features_used": [
+        "order_count",
+        "orders_per_month",
+        "recency_days",
+        "total_spent",
+        "avg_order_value",
+        "spend_per_order",
+        "product_diversity",
+        "avg_review_score",
+        "avg_days_between_orders",
+        "order_interval_variability",
+        "customer_lifetime_days"
+    ],
+    "segment_name_map": {
+        "0": "Recent Emerging",
+        "1": "High Value At Risk",
+        "2": "Standard",
+        "3": "Frequent Low Spend"
+    },
+    "inertia_by_k": {
+        "2": 850201.0631750505,
+        "3": 696031.6936395273,
+        "4": 614137.8416029145,
+        "5": 540154.963815807,
+        "6": 475160.17252903234,
+        "7": 403170.9302842951,
+        "8": 348595.4038068187,
+        "9": 303519.2855601793,
+        "10": 276676.05281273567
+    }
+}

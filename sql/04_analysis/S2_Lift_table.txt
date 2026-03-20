@@ -1,0 +1,157 @@
+/* We use churn_risk for ranking signal
+Because churn_risk is categorical, we first map it to a numeric rank (High > Medium > Low),
+then within each tier we break ties deterministically so we can still form deciles.
+	Assumptions:
+		Table: customer_features
+		Customer key: customer_unique_id
+		Churn label: churn_flag where 1 = churned, 0 = not churned
+		Tiers: High Risk, Medium Risk, Low Risk
+*/
+
+-- Lift table (deciles) using churn_risk as ranking signal
+WITH base AS (
+  SELECT
+      customer_unique_id,
+      churn_flag,
+      churn_risk,
+      CASE
+        WHEN churn_risk = 'High Risk' THEN 3
+        WHEN churn_risk = 'Medium Risk' THEN 2
+        WHEN churn_risk = 'Low Risk' THEN 1
+        ELSE 0
+      END AS risk_rank
+  FROM customer_features
+  WHERE churn_flag IS NOT NULL
+),
+ranked AS (
+  SELECT
+      *,
+      -- Create a full ordering to allow deciles even though churn_risk is categorical
+      ROW_NUMBER() OVER (
+        ORDER BY risk_rank DESC, customer_unique_id
+      ) AS rn,
+      COUNT(*) OVER () AS n_total,
+      AVG(churn_flag::numeric) OVER () AS overall_churn_rate,
+      SUM(churn_flag) OVER () AS total_churners
+  FROM base
+),
+bucketed AS (
+  SELECT
+      *,
+      -- Decile 1 = highest risk group, Decile 10 = lowest risk group
+      CEIL(10.0 * rn / n_total)::int AS decile
+  FROM ranked
+),
+agg AS (
+  SELECT
+      decile,
+      COUNT(*) AS customers,
+      SUM(churn_flag) AS churners,
+      AVG(churn_flag::numeric) AS bucket_churn_rate,
+      MAX(overall_churn_rate) AS overall_churn_rate,
+      SUM(COUNT(*)) OVER (ORDER BY decile) AS cum_customers,
+      SUM(SUM(churn_flag)) OVER (ORDER BY decile) AS cum_churners,
+      MAX(total_churners) AS total_churners
+  FROM bucketed
+  GROUP BY decile
+)
+SELECT
+    decile,
+    customers,
+    churners,
+    ROUND(bucket_churn_rate::numeric, 4) AS bucket_churn_rate,
+    ROUND(overall_churn_rate::numeric, 4) AS overall_churn_rate,
+    ROUND((bucket_churn_rate / NULLIF(overall_churn_rate, 0))::numeric, 4) AS lift,
+    cum_customers,
+    cum_churners,
+    ROUND((cum_churners::numeric / NULLIF(total_churners, 0))::numeric, 4) AS gain
+FROM agg
+ORDER BY decile;
+
+/*==============================================================================*/
+--Add second ordering inside*/
+-- Lift table (deciles) using churn_risk as primary ranking,
+-- with secondary ordering inside tiers to smooth deciles.
+-- enhanced ranking lift table using churn_risk with behavioral tie-breakers
+
+DROP TABLE IF EXISTS customer_lift_table;
+
+CREATE TABLE customer_lift_table AS
+
+WITH base AS (
+  SELECT
+      customer_unique_id,
+      churn_flag,
+      churn_risk,
+      recency_days,
+      avg_days_between_orders,
+      total_spent,
+      CASE
+        WHEN churn_risk = 'High Risk' THEN 3
+        WHEN churn_risk = 'Medium Risk' THEN 2
+        WHEN churn_risk = 'Low Risk' THEN 1
+        ELSE 0
+      END AS risk_rank
+  FROM customer_features
+  WHERE churn_flag IS NOT NULL
+),
+ranked AS (
+  SELECT
+      *,
+      ROW_NUMBER() OVER (
+        ORDER BY
+          risk_rank DESC,
+          recency_days DESC NULLS LAST,
+          avg_days_between_orders DESC NULLS LAST,
+          total_spent DESC NULLS LAST,
+          customer_unique_id
+      ) AS rn,
+      COUNT(*) OVER () AS n_total,
+      AVG(churn_flag::numeric) OVER () AS overall_churn_rate,
+      SUM(churn_flag) OVER () AS total_churners
+  FROM base
+),
+bucketed AS (
+  SELECT
+      *,
+      -- Decile 1 = highest risk group, Decile 10 = lowest risk group
+      CEIL(10.0 * rn / n_total)::int AS decile
+  FROM ranked
+),
+agg AS (
+  SELECT
+      decile,
+      COUNT(*) AS customers,
+      SUM(churn_flag) AS churners,
+      AVG(churn_flag::numeric) AS bucket_churn_rate,
+      MAX(overall_churn_rate) AS overall_churn_rate,
+      SUM(COUNT(*)) OVER (ORDER BY decile) AS cum_customers,
+      SUM(SUM(churn_flag)) OVER (ORDER BY decile) AS cum_churners,
+      MAX(total_churners) AS total_churners
+  FROM bucketed
+  GROUP BY decile
+)
+SELECT
+    decile,
+    customers,
+    churners,
+    ROUND(bucket_churn_rate::numeric, 4) AS bucket_churn_rate,
+    ROUND(overall_churn_rate::numeric, 4) AS overall_churn_rate,
+    ROUND((bucket_churn_rate / NULLIF(overall_churn_rate, 0))::numeric, 4) AS lift,
+    cum_customers,
+    cum_churners,
+    ROUND((cum_churners::numeric / NULLIF(total_churners, 0))::numeric, 4) AS gain
+FROM agg
+ORDER BY decile;
+
+/*-------------------------------------------------------------------------------------*/
+--	Quick interpretation query:This highlights the strongest and weakest deciles
+SELECT
+    decile,
+    customers,
+    churners,
+    bucket_churn_rate,
+    lift,
+    gain
+FROM customer_lift_table
+ORDER BY lift DESC;

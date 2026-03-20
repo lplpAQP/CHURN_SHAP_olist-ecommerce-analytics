@@ -1,0 +1,6 @@
+health_segment,customers,avg_health_score,avg_churn_probability,avg_recency_days,avg_orders_per_month,avg_review_score,avg_delivery_delay_days
+Healthy,10117,80.87,0.0001,85.14,0.9317,5.0,-11.27
+Stable,83004,72.88,0.0002,307.77,0.7957,4.12,-10.91
+Watch,954,58.32,0.0021,575.84,0.7871,1.12,-8.4
+At Risk,1476,24.29,0.9993,306.6,3.2224,4.53,-11.68
+Critical,545,16.79,0.9997,442.07,1.7035,3.02,-10.94

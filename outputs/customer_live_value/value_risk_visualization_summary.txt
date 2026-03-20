@@ -1,0 +1,14 @@
+CUSTOMER VALUE VS CHURN RISK VISUALIZATION SUMMARY
+========================================================
+Rows used: 2,100
+Median churn probability threshold: 0.9993
+Median predicted CLV threshold: 570.78
+Average churn probability: 0.5865
+Average predicted CLV: 2,482.44
+Top segment by total predicted CLV: High Risk / High Value
+
+Segment counts:
+- High Risk / High Value: 620
+- Low Risk / Low Value: 619
+- High Risk / Low Value: 431
+- Low Risk / High Value: 430

@@ -1,0 +1,40 @@
+CUSTOMER SEGMENTATION SUMMARY
+============================================================
+Input file: D:\LPLP\PROJECTS\Customer_Segmentation\customer_features_ml.csv
+Output folder: D:\LPLP\PROJECTS\Customer_Segmentation\Face_2_Python\Outputs\customer_segmentation
+Rows processed: 96096
+Clusters: 4
+Silhouette Score: 0.6751
+
+Features used:
+ - order_count
+ - orders_per_month
+ - recency_days
+ - total_spent
+ - avg_order_value
+ - spend_per_order
+ - product_diversity
+ - avg_review_score
+ - avg_days_between_orders
+ - order_interval_variability
+ - customer_lifetime_days
+
+Segment names:
+ - Segment 0: Recent Emerging
+ - Segment 1: High Value At Risk
+ - Segment 2: Standard
+ - Segment 3: Frequent Low Spend
+
+Segment sizes:
+ - Segment 0 (Recent Emerging): 89825
+ - Segment 1 (High Value At Risk): 3227
+ - Segment 3 (Frequent Low Spend): 2347
+ - Segment 2 (Standard): 697
+
+Average profile by segment:
+                  order_count  orders_per_month  recency_days  total_spent  avg_order_value  spend_per_order  product_diversity  avg_review_score  avg_days_between_orders  order_interval_variability  customer_lifetime_days        segment_name
+customer_segment                                                                                                                                                                                                                                  
+0                      1.0001            0.0002      288.0892     130.3500         128.2446         130.3449             1.0250            4.0154                   0.0007                      0.0000                  0.0007     Recent Emerging
+1                      1.0087            0.0104      296.0583    1051.8267        1022.2762        1040.8807             1.0462            3.7318                   0.1619                      0.0009                  0.1655  High Value At Risk
+2                      2.2755            0.2847      187.2453     327.1569         139.1975         142.9035             2.3300            4.3552                 241.0703                     27.3286                267.7834            Standard
+3                      2.0315            3.1817      292.6050     288.8396         143.0115         146.2070             2.0954            4.0434                  29.9542                      1.5305                 31.2429  Frequent Low Spend

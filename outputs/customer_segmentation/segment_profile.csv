@@ -1,0 +1,5 @@
+customer_segment,order_count,orders_per_month,recency_days,total_spent,avg_order_value,spend_per_order,product_diversity,avg_review_score,avg_days_between_orders,order_interval_variability,customer_lifetime_days,segment_name
+0,1.0001,0.0002,288.0892,130.35,128.2446,130.3449,1.025,4.0154,0.0007,0.0,0.0007,Recent Emerging
+1,1.0087,0.0104,296.0583,1051.8267,1022.2762,1040.8807,1.0462,3.7318,0.1619,0.0009,0.1655,High Value At Risk
+2,2.2755,0.2847,187.2453,327.1569,139.1975,142.9035,2.33,4.3552,241.0703,27.3286,267.7834,Standard
+3,2.0315,3.1817,292.605,288.8396,143.0115,146.207,2.0954,4.0434,29.9542,1.5305,31.2429,Frequent Low Spend

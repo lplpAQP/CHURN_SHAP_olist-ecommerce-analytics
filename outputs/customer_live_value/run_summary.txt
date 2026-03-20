@@ -1,0 +1,21 @@
+CUSTOMER LIFETIME VALUE MODEL SUMMARY
+=============================================
+Input file: D:\LPLP\PROJECTS\Customer_Segmentation\customer_features_ml.csv
+Rows used: 2,100
+Features used (14): order_count, orders_per_month, recency_days, avg_order_value, spend_per_order, spend_per_day, avg_installments, product_diversity, avg_review_score, avg_delivery_delay_days, avg_days_between_orders, order_interval_variability, gap_ratio, customer_lifetime_days
+MAE: 84.0138
+RMSE: 357.1519
+R2: 0.9940
+
+Top 10 CLV drivers:
+                feature  importance
+          spend_per_day    0.703607
+       orders_per_month    0.179922
+        spend_per_order    0.049171
+        avg_order_value    0.032224
+ customer_lifetime_days    0.012615
+            order_count    0.006434
+           recency_days    0.003764
+       avg_installments    0.003290
+      product_diversity    0.003107
+avg_days_between_orders    0.003098

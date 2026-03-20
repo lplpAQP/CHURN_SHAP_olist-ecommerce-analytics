@@ -1,0 +1,15 @@
+feature,mean_abs_shap,mean_shap
+spend_per_day,1945.8824,-1870.0457
+orders_per_month,541.72125,-526.08765
+customer_lifetime_days,377.0175,375.7862
+spend_per_order,169.03764,-3.2951047
+avg_order_value,141.02142,17.216381
+recency_days,32.400723,-12.212247
+avg_installments,13.163704,3.731167
+avg_days_between_orders,10.66506,-4.7930403
+avg_delivery_delay_days,10.434666,-1.7706889
+avg_review_score,10.10993,2.854325
+gap_ratio,3.6796432,-3.5476418
+product_diversity,2.7696881,-1.3347456
+order_count,1.188537,1.0790257
+order_interval_variability,0.062743865,0.06182325

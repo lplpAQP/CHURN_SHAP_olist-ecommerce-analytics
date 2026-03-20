@@ -1,0 +1,262 @@
+-- STEP 1 — Identify Dataset End Date
+SELECT MAX(order_purchase_timestamp)
+FROM orders;
+
+*/----------------------------------------------------------------------------------/*
+-- STEP 2 — Build Customer Order Summary
+--Create a clean customer aggregation. For each client How many orders the made
+WITH customer_orders AS (
+    SELECT 
+        c.customer_unique_id,
+        COUNT(o.order_id) AS order_count,
+        MIN(o.order_purchase_timestamp) AS first_order,
+        MAX(o.order_purchase_timestamp) AS last_order
+    FROM orders o
+    JOIN customers c 
+        ON o.customer_id = c.customer_id
+    GROUP BY c.customer_unique_id
+)
+
+select *
+from customer_orders
+LIMIT 10;
+
+*/----------------------------------------------------------------------------------/*
+
+-- STEP 3 — Define Recency (Days Since Last Purchase)
+--Calculate recency relative to dataset max date. Return GAP between orders
+
+WITH dataset_max AS (
+    SELECT MAX(order_purchase_timestamp) AS max_date
+    FROM orders
+),
+
+customer_orders AS (
+    SELECT 
+        c.customer_unique_id,
+        COUNT(o.order_id) AS order_count,
+        MAX(o.order_purchase_timestamp) AS last_order
+    FROM orders o
+    JOIN customers c 
+        ON o.customer_id = c.customer_id
+    GROUP BY c.customer_unique_id
+)
+
+SELECT 
+    co.customer_unique_id,
+    co.order_count,
+    co.last_order,
+    (dm.max_date - co.last_order) AS recency_interval,
+    EXTRACT(DAY FROM (dm.max_date - co.last_order)) AS recency_days
+FROM customer_orders co
+CROSS JOIN dataset_max dm;
+
+*/----------------------------------------------------------------------------------/*
+-- STEP 4 — Define Churn Flag using CASE WHEN
+
+WITH dataset_max AS (
+    SELECT MAX(order_purchase_timestamp) AS max_date
+    FROM orders
+),
+
+customer_orders AS (
+    SELECT 
+        c.customer_unique_id,
+        COUNT(o.order_id) AS order_count,
+        MAX(o.order_purchase_timestamp) AS last_order
+    FROM orders o
+    JOIN customers c 
+        ON o.customer_id = c.customer_id
+    GROUP BY c.customer_unique_id
+)
+
+SELECT 
+    co.customer_unique_id,
+    co.order_count,
+    EXTRACT(DAY FROM (dm.max_date - co.last_order)) AS recency_days,
+    
+    CASE 
+        WHEN co.order_count >= 2 
+             AND (dm.max_date - co.last_order) > INTERVAL '180 days'
+        THEN 1
+        ELSE 0
+    END AS churn_flag
+
+FROM customer_orders co
+CROSS JOIN dataset_max dm;
+
+
+*/----------------------------------------------------------------------------------/*
+-- STEP 5 — Save as a Churn Table: Create a permanent table
+
+CREATE TABLE customer_churn_base AS
+WITH dataset_max AS (
+    SELECT MAX(order_purchase_timestamp) AS max_date
+    FROM orders
+),
+
+customer_orders AS (
+    SELECT 
+        c.customer_unique_id,
+        COUNT(o.order_id) AS order_count,
+        MIN(o.order_purchase_timestamp) AS first_order,
+        MAX(o.order_purchase_timestamp) AS last_order
+    FROM orders o
+    JOIN customers c 
+        ON o.customer_id = c.customer_id
+    GROUP BY c.customer_unique_id
+)
+
+SELECT 
+    co.customer_unique_id,
+    co.order_count,
+    co.first_order,
+    co.last_order,
+    EXTRACT(DAY FROM (dm.max_date - co.last_order)) AS recency_days,
+    
+    CASE 
+        WHEN co.order_count >= 2 
+             AND (dm.max_date - co.last_order) > INTERVAL '180 days'
+        THEN 1
+        ELSE 0
+    END AS churn_flag
+
+FROM customer_orders co
+CROSS JOIN dataset_max dm;
+
+
+*/----------------------------------------------------------------------------------/*
+-- STEP 6 — Basic Churn Statistics
+
+SELECT 
+    churn_flag,
+    COUNT(*) AS customers,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER(), 2) AS pct
+FROM customer_churn_base
+GROUP BY churn_flag;
+
+
+*/----------------------------------------------------------------------------------/*
+--STEP 7 — Now We Start Diagnostic process
+
+SELECT 
+    churn_flag,
+    AVG(order_count) AS avg_orders,
+    AVG(recency_days) AS avg_recency
+FROM customer_churn_base
+GROUP BY churn_flag;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

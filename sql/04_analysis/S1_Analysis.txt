@@ -1,0 +1,409 @@
+/*----------------------------------------------------------------------------------------------------
+Net Move: 
+1.Analyze which features differ most by churn
+2.Create churn risk tiers (Low / Medium / High) 
+3.Export to Python
+4.Add even stronger behavioral features
+5.Weighted Risk Score Model
+----------------------------------------------------------------------------------------------------*/
+
+/*
+[1] Analyze Which Features Differ Most by Churn
+	(A) Basic Aggregated Comparison:
+*/
+
+SELECT
+    churn_flag,
+    COUNT(*) AS customers,
+    ROUND(AVG(order_count),2) AS avg_orders,
+    ROUND(AVG(total_spent),2) AS avg_spent,
+    ROUND(AVG(avg_order_value),2) AS avg_aov,
+    ROUND(AVG(recency_days),2) AS avg_recency,
+    ROUND(AVG(avg_review_score),2) AS avg_review,
+    ROUND(AVG(avg_delivery_delay_days),2) AS avg_delay,
+    ROUND(AVG(avg_days_between_orders),2) AS avg_gap
+FROM customer_features
+GROUP BY churn_flag;
+/*----------------------------------------------------------------------------------------------------
+
+	(B) Effect Size: Instead of just comparing means, compute normalized difference:*/
+
+SELECT
+    feature,
+    ABS(active_avg - churn_avg) AS difference
+FROM (
+    SELECT 
+        'order_count' AS feature,
+        MAX(CASE WHEN churn_flag=0 THEN avg_orders END) AS active_avg,
+        MAX(CASE WHEN churn_flag=1 THEN avg_orders END) AS churn_avg
+    FROM (
+        SELECT churn_flag, AVG(order_count) avg_orders
+        FROM customer_features
+        GROUP BY churn_flag
+    ) s
+) t;
+
+/*===================================================================================================
+[2] Create Churn Risk Tiers
+	(A) Now we move from binary churn → risk segmentation. We’ll use behavioral logic.
+		Instead of just churn_flag, we define:
+			- High Risk
+			- Medium Risk
+			- Low Risk
+----------------------------------------------------------------------------------------------------*/
+--		(A.1.a) Risk Logic:
+
+ALTER TABLE customer_features
+ADD COLUMN churn_risk VARCHAR(20);
+
+UPDATE customer_features
+SET churn_risk =
+    CASE
+        WHEN churn_flag = 1 THEN 'High Risk'
+        WHEN recency_days > 120 THEN 'Medium Risk'
+        WHEN avg_days_between_orders > 90 THEN 'Medium Risk'
+        ELSE 'Low Risk'
+    END;
+
+/*----------------------------------------------------------------------------------------------------*/
+--		(A.1.b)Other vesion--more clear:
+
+UPDATE customer_features
+SET churn_risk =
+    CASE
+        WHEN recency_days > 180 THEN 'High Risk'
+        WHEN recency_days BETWEEN 90 AND 180 THEN 'Medium Risk'
+        ELSE 'Low Risk'
+    END;
+
+
+/*----------------------------------------------------------------------------------------------------*/
+--		(A.1.c) Check distribution --> CRM- ready segmentation
+
+SELECT churn_risk, COUNT(*)
+FROM customer_features
+GROUP BY churn_risk;
+
+/*===================================================================================================
+[3] Export to Python for ML
+
+----------------------------------------------------------------------------------------------------*/
+
+COPY customer_features
+TO 'D:\LPLP\PROJECTS\Customer_Segmentation\customer_features.csv'
+DELIMITER ','
+CSV HEADER;
+
+
+/*===================================================================================================
+[4] Add Stronger Behavioral Features: Now we upgrade from basic churn → high-signal churn.
+
+	(A) Category Diversity
+----------------------------------------------------------------------------------------------------*/
+
+ALTER TABLE customer_features
+ADD COLUMN product_diversity INTEGER;
+
+WITH category_diversity AS (
+    SELECT
+        c.customer_unique_id,
+        COUNT(DISTINCT oi.product_id) AS product_diversity
+    FROM orders o
+    JOIN customers c ON o.customer_id = c.customer_id
+    JOIN order_items oi ON o.order_id = oi.order_id
+    GROUP BY c.customer_unique_id
+)
+
+UPDATE customer_features cf
+SET product_diversity = cd.product_diversity
+FROM category_diversity cd
+WHERE cf.customer_unique_id = cd.customer_unique_id;
+
+--Test Category Diversity
+SELECT 
+    churn_flag,
+    AVG(product_diversity)
+FROM customer_features
+GROUP BY churn_flag;
+
+/*----------------------------------------------------------------------------------------------------*/
+
+--	(B) Installment Usage Ratio
+
+ALTER TABLE customer_features
+ADD COLUMN avg_installments INTEGER;
+
+WITH installment_stats AS (
+    SELECT
+        c.customer_unique_id,
+        AVG(op.payment_installments) AS avg_installments
+    FROM orders o
+    JOIN customers c ON o.customer_id = c.customer_id
+    JOIN order_payments op ON o.order_id = op.order_id
+    GROUP BY c.customer_unique_id
+)
+
+UPDATE customer_features cf
+SET avg_installments = i.avg_installments
+FROM installment_stats i
+WHERE cf.customer_unique_id = i.customer_unique_id;
+
+/*----------------------------------------------------------------------------------------------------
+	(C) Acceleration Toward Churn
+		Compute:
+			Last gap vs previous gap
+			If gaps are increasing → churn risk rising
+		Measure Goal:
+			Is the customer taking longer and longer between purchases?
+			If yes → churn risk increasing.
+		Expected Output:
+			If positive → buying frequency slowing down
+			If negative → buying more frequently
+			If near zero → stable
+----------------------------------------------------------------------------------------------------*/
+--		(C.1) Compute All Order Gaps: This creates a table with every order and its gap.
+
+DROP TABLE IF EXISTS customer_order_gaps;
+
+CREATE TABLE customer_order_gaps AS
+SELECT
+    c.customer_unique_id,
+    o.order_id,
+    o.order_purchase_timestamp::date AS order_date,
+    LAG(o.order_purchase_timestamp::date)
+        OVER (
+            PARTITION BY c.customer_unique_id
+            ORDER BY o.order_purchase_timestamp
+        ) AS previous_order_date,
+    (o.order_purchase_timestamp::date -
+     LAG(o.order_purchase_timestamp::date)
+        OVER (
+            PARTITION BY c.customer_unique_id
+            ORDER BY o.order_purchase_timestamp
+        )
+    ) AS days_between_orders
+FROM orders o
+JOIN customers c
+    ON o.customer_id = c.customer_id;
+
+
+--		(C.2) Get Last Two Gaps Per Customer: We need [Most recent gap and Previous gap]
+
+DROP TABLE IF EXISTS customer_gap_acceleration;
+
+CREATE TABLE customer_gap_acceleration AS
+WITH ranked_gaps AS (
+    SELECT
+        customer_unique_id,
+        days_between_orders,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY order_date DESC
+        ) AS rn
+    FROM customer_order_gaps
+    WHERE days_between_orders IS NOT NULL
+)
+SELECT
+    customer_unique_id,
+    MAX(CASE WHEN rn = 1 THEN days_between_orders END) AS last_gap,
+    MAX(CASE WHEN rn = 2 THEN days_between_orders END) AS previous_gap
+FROM ranked_gaps
+GROUP BY customer_unique_id;
+
+
+
+--		(C.3) Computer Accelelarion Feature
+
+
+ALTER TABLE customer_gap_acceleration
+ADD COLUMN gap_acceleration INTEGER;
+
+UPDATE customer_gap_acceleration
+SET gap_acceleration = last_gap - previous_gap;
+
+	
+--		(C.4) Add to customer_features Table
+
+ALTER TABLE customer_features
+ADD COLUMN IF NOT EXISTS gap_acceleration INTEGER;
+
+UPDATE customer_features cf
+SET gap_acceleration = cga.last_gap - cga.previous_gap
+FROM customer_gap_acceleration cga
+WHERE cf.customer_unique_id = cga.customer_unique_id;
+
+/*----------------------------------------------------------------------------------------------------*/
+--	(D) Add GAP ratio
+
+
+ALTER TABLE customer_features
+ADD COLUMN IF NOT EXISTS gap_ratio NUMERIC;
+
+UPDATE customer_features cf
+SET gap_ratio = 
+    CASE 
+        WHEN cf.avg_days_between_orders > 0
+        THEN cga.last_gap::numeric / cf.avg_days_between_orders
+        ELSE NULL
+    END
+FROM customer_gap_acceleration cga
+WHERE cf.customer_unique_id = cga.customer_unique_id;
+
+/*----------------------------------------------------------------------------------------------------*/
+--	(E) Add lifetime days
+
+ALTER TABLE customer_features
+ADD COLUMN customer_lifetime_days INTEGER;
+
+UPDATE customer_features
+SET customer_lifetime_days =
+    DATE_PART('day', last_order - first_order);
+
+/*===================================================================================================
+[5] Weighted Risk Score Model (Different than [2])
+
+	(A) Create a churn risk score table: normalizes each feature into a 0–1 risk percentile using percent_rank() (so it’s robust without tuning).
+------------------------------------------------------------------------------------------------------*/
+--		(A.1) Create column "days_since_last_order" whcich is different than "last_order" column
+
+
+ALTER TABLE customer_features
+ADD COLUMN IF NOT EXISTS days_since_last_order INTEGER;
+
+UPDATE customer_features
+SET days_since_last_order =
+    (
+        (SELECT MAX(order_purchase_timestamp)::date FROM orders)
+        - last_order::date
+    );
+
+
+
+--		(A.2) Now we create the churn risk score table
+
+DROP TABLE IF EXISTS customer_churn_risk;
+
+CREATE TABLE customer_churn_risk AS
+WITH base AS (
+  SELECT
+    customer_unique_id,
+    COALESCE(days_since_last_order, 9999)                   AS days_since_last_order,
+    COALESCE(order_count, 0)                                AS frequency,
+    COALESCE(total_spent, 0)                                AS monetary,
+    COALESCE(avg_review_score, 5)                           AS avg_review_score,
+    COALESCE(avg_delivery_delay_days, 0)                    AS delivery_delay_days,
+    COALESCE(gap_acceleration, 0)                           AS gap_acceleration,
+    COALESCE(gap_ratio, 1)                                  AS gap_ratio
+  FROM customer_features
+),
+scaled AS (
+  SELECT
+    customer_unique_id,
+
+    -- Higher = worse for churn risk
+    percent_rank() OVER (ORDER BY days_since_last_order)    AS r_recency,
+
+    -- Lower frequency => higher risk (invert)
+    1 - percent_rank() OVER (ORDER BY frequency)            AS r_frequency,
+
+    -- Lower monetary => higher risk (invert)
+    1 - percent_rank() OVER (ORDER BY monetary)             AS r_monetary,
+
+    -- Lower reviews => higher risk (invert)
+    1 - percent_rank() OVER (ORDER BY avg_review_score)     AS r_review,
+
+    -- Higher delivery delay => higher risk
+    percent_rank() OVER (ORDER BY delivery_delay_days)      AS r_delay,
+
+    -- Higher gap acceleration (slowing down) => higher risk
+    percent_rank() OVER (ORDER BY gap_acceleration)         AS r_accel,
+
+    -- Higher gap_ratio => higher risk
+    percent_rank() OVER (ORDER BY gap_ratio)                AS r_gap_ratio
+  FROM base
+)
+SELECT
+  customer_unique_id,
+  r_recency, r_frequency, r_monetary, r_review, r_delay, r_accel, r_gap_ratio,
+
+  -- Weighted score (tweak weights anytime)
+  (
+    0.35 * r_recency +
+    0.15 * r_frequency +
+    0.10 * r_monetary +
+    0.15 * r_review +
+    0.10 * r_delay +
+    0.10 * r_accel +
+    0.05 * r_gap_ratio
+  ) AS churn_risk_score
+FROM scaled;
+
+/*----------------------------------------------------------------------------------------------------*/
+--	(B) Add churn risk tier (Low / Medium / High) using automatic terciles using NTILE(3)
+
+ALTER TABLE customer_churn_risk
+ADD COLUMN churn_risk_tier TEXT;
+
+WITH ranked AS (
+  SELECT
+    customer_unique_id,
+    NTILE(3) OVER (ORDER BY churn_risk_score) AS bucket
+  FROM customer_churn_risk
+)
+UPDATE customer_churn_risk c
+SET churn_risk_tier =
+  CASE ranked.bucket
+    WHEN 1 THEN 'Low'
+    WHEN 2 THEN 'Medium'
+    WHEN 3 THEN 'High'
+  END
+FROM ranked
+WHERE c.customer_unique_id = ranked.customer_unique_id;
+
+/*----------------------------------------------------------------------------------------------------*/
+--	(C) Join tiers back into customer_features
+
+
+ALTER TABLE customer_features
+ADD COLUMN IF NOT EXISTS churn_risk_score NUMERIC,
+ADD COLUMN IF NOT EXISTS churn_risk_tier  TEXT;
+
+UPDATE customer_features cf
+SET
+  churn_risk_score = cr.churn_risk_score,
+  churn_risk_tier  = cr.churn_risk_tier
+FROM customer_churn_risk cr
+WHERE cf.customer_unique_id = cr.customer_unique_id;
+/*----------------------------------------------------------------------------------------------------*/
+--		(C.a) Quick QA checks: Distribution [Same between tiers b/c we used NTILE(3)]
+
+SELECT churn_risk_tier, COUNT(*) AS customers
+FROM customer_features
+GROUP BY churn_risk_tier
+ORDER BY churn_risk_tier;
+/*----------------------------------------------------------------------------------------------------*/
+--		(C.b) Top 20 highest risk tiers
+
+SELECT customer_unique_id, churn_risk_score, churn_risk_tier
+FROM customer_features
+ORDER BY churn_risk_score DESC
+LIMIT 20;
+/*----------------------------------------------------------------------------------------------------*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,17 @@
+metric,value
+total_customers,96096.0
+avg_customer_health_score,72.5129
+median_customer_health_score,74.0374
+avg_churn_probability,0.021251
+healthy_customers,10117.0
+stable_customers,83004.0
+watch_customers,954.0
+at_risk_customers,1476.0
+critical_customers,545.0
+at_risk_plus_critical_customers,2021.0
+watch_or_worse_customers,2975.0
+healthy_share_pct,10.53
+stable_share_pct,86.38
+watch_share_pct,0.99
+at_risk_share_pct,1.54
+critical_share_pct,0.57

@@ -1,0 +1,191 @@
+/*==============================================================================================================================
+Create a Modeling Table
+Why?
+1️.Freeze the feature set (important for reproducibility) | 2️.Remove columns not useful for ML | 3️. Avoid accidental changes during experiments | 4️. Make Python queries simpler
+
+Structure customer_features:
+	(0) Identifier
+1		customer_unique_id		
+	(A) Transaction Behavior
+2		order_count			
+3		total_spent			
+4		avg_order_value			
+5		avg_installments		
+	(B) Recency / Frequency
+6		recency_days			
+7		avg_days_between_orders		
+8		min_days_between_orders		
+9		max_days_between_orders		
+10		days_since_last_order
+	(C) Behavioral Change
+11		gap_acceleration		
+12		gap_ratio			
+13		customer_lifetime_days		
+	(D) Satisfaction / Experience
+14		avg_review_score		
+15		avg_delivery_delay_days		
+	(E) Engagement Diversity
+16		product_diversity		
+	(F) Labels / Segmentation
+17		churn_flag			
+18		churn_risk
+19		churn_risk_score
+20		churn_risk_tier		
+	(NR) Not Relevant
+21		first_order
+22		last_order
+
+==============================================================================================================================*/
+DROP TABLE IF EXISTS customer_features_ml;
+
+CREATE TABLE customer_features_ml AS
+SELECT
+    customer_unique_id,
+
+    -- Target variable
+    churn_flag,
+
+    -- Core behavioral features
+    recency_days,
+    order_count,
+    total_spent,
+    avg_days_between_orders,
+
+    -- Operational features
+    avg_order_value,
+    avg_installments,
+    avg_review_score,
+    avg_delivery_delay_days,
+    min_days_between_orders,
+    max_days_between_orders,
+    gap_acceleration,
+    gap_ratio,
+    customer_lifetime_days,
+
+    -- Behavioral complexity
+    product_diversity,
+
+    -- Optional categorical
+    churn_risk
+
+FROM customer_features;
+
+-- =========================================================
+-- ENRICH customer_features_ml WITH DERIVED ML FEATURES
+-- PostgreSQL version
+-- =========================================================
+
+-- 1) Add missing derived columns
+ALTER TABLE customer_features_ml
+ADD COLUMN IF NOT EXISTS orders_per_month NUMERIC,
+ADD COLUMN IF NOT EXISTS spend_per_order NUMERIC,
+ADD COLUMN IF NOT EXISTS spend_per_day NUMERIC,
+ADD COLUMN IF NOT EXISTS order_interval_variability NUMERIC;
+
+-- 2) Populate / refresh derived columns
+UPDATE customer_features_ml
+SET
+    -- orders_per_month = order_count / (customer_lifetime_days / 30)
+    orders_per_month = CASE
+        WHEN customer_lifetime_days IS NOT NULL
+             AND customer_lifetime_days > 0
+             AND order_count IS NOT NULL
+        THEN order_count::NUMERIC / (customer_lifetime_days::NUMERIC / 30.0)
+        ELSE NULL
+    END,
+
+    -- spend_per_order = total_spent / order_count
+    spend_per_order = CASE
+        WHEN order_count IS NOT NULL
+             AND order_count > 0
+             AND total_spent IS NOT NULL
+        THEN total_spent::NUMERIC / order_count::NUMERIC
+        ELSE NULL
+    END,
+
+    -- spend_per_day = total_spent / customer_lifetime_days
+    spend_per_day = CASE
+        WHEN customer_lifetime_days IS NOT NULL
+             AND customer_lifetime_days > 0
+             AND total_spent IS NOT NULL
+        THEN total_spent::NUMERIC / customer_lifetime_days::NUMERIC
+        ELSE NULL
+    END,
+
+    -- order_interval_variability = max_days_between_orders - min_days_between_orders
+    order_interval_variability = CASE
+        WHEN max_days_between_orders IS NOT NULL
+             AND min_days_between_orders IS NOT NULL
+        THEN max_days_between_orders::NUMERIC - min_days_between_orders::NUMERIC
+        ELSE NULL
+    END;
+
+/*==============================================================================================================================*/
+
+-- compare against the full recommended final feature set
+
+WITH expected_columns AS (
+    SELECT unnest(ARRAY[
+        'customer_unique_id',
+        'churn_flag',
+        'order_count',
+        'orders_per_month',	
+        'recency_days',
+        'total_spent',
+        'avg_order_value',
+        'spend_per_order',	
+        'spend_per_day',	
+        'avg_installments',
+        'product_diversity',
+        'avg_review_score',
+        'avg_delivery_delay_days',
+        'avg_days_between_orders',
+        'min_days_between_orders',
+        'max_days_between_orders',
+        'order_interval_variability',	
+        'gap_acceleration',
+        'gap_ratio',
+        'customer_lifetime_days'
+    ]) AS column_name
+),
+actual_columns AS (
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_name = 'customer_features_ml'
+)
+SELECT
+    e.column_name,
+    CASE
+        WHEN a.column_name IS NOT NULL THEN 'present'
+        ELSE 'missing'
+    END AS status
+FROM expected_columns e
+LEFT JOIN actual_columns a
+    ON e.column_name = a.column_name
+ORDER BY e.column_name;
+
+/*==============================================================================================================================*/
+/* Verify dataset quality*/
+
+--Class balance
+
+SELECT
+    churn_flag,
+    COUNT(*) AS customers
+FROM customer_features_ml
+GROUP BY churn_flag;
+
+-- Feature distribution
+
+SELECT
+    AVG(recency_days),			--recency = Days since last purchase
+    AVG(total_spent),
+    AVG(avg_days_between_orders)
+FROM customer_features_ml;
+/*==============================================================================================================================*/
+-- Export to CSV on local drive
+
+COPY customer_features_ml
+TO 'C:\User\<yout_path>\customer_features_ml.csv'
+DELIMITER ','
+CSV HEADER;

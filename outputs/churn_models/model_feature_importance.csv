@@ -1,0 +1,61 @@
+feature,importance,model
+recency_days,3.3884975927005514,Logistic Regression
+customer_lifetime_days,3.0960075443159187,Logistic Regression
+order_count,3.0762963627474256,Logistic Regression
+avg_days_between_orders,1.313774079588543,Logistic Regression
+min_days_between_orders,0.83003008175728,Logistic Regression
+max_days_between_orders,0.7631929435491421,Logistic Regression
+total_spent,0.2976275082687959,Logistic Regression
+avg_delivery_delay_days_missing,0.2846624731539586,Logistic Regression
+avg_delivery_delay_days,0.22044200179501,Logistic Regression
+avg_installments,0.18357844208109092,Logistic Regression
+avg_order_value,0.1685359827548281,Logistic Regression
+spend_per_day,0.13388156340061697,Logistic Regression
+avg_review_score_missing,0.11714511804328247,Logistic Regression
+spend_per_order,0.10992074219564359,Logistic Regression
+order_interval_variability,0.09242542945056238,Logistic Regression
+avg_review_score,0.07088114994808963,Logistic Regression
+orders_per_month,0.06492206308504603,Logistic Regression
+gap_ratio,0.04740232201092372,Logistic Regression
+gap_acceleration,0.03890336807315551,Logistic Regression
+product_diversity,0.02381580578652881,Logistic Regression
+order_count,0.34944540062279883,Random Forest
+recency_days,0.23557460283037518,Random Forest
+orders_per_month,0.07553947009745793,Random Forest
+spend_per_day,0.046405256812748215,Random Forest
+avg_days_between_orders,0.04492252419467136,Random Forest
+gap_ratio,0.04248994373703837,Random Forest
+customer_lifetime_days,0.042448102854110284,Random Forest
+max_days_between_orders,0.041083320307876064,Random Forest
+product_diversity,0.036476002552923506,Random Forest
+spend_per_order,0.024531103516217057,Random Forest
+min_days_between_orders,0.01751497858489369,Random Forest
+total_spent,0.01644000188999991,Random Forest
+avg_order_value,0.012739603133282498,Random Forest
+avg_delivery_delay_days,0.006163976360561403,Random Forest
+avg_review_score,0.003154448285781489,Random Forest
+avg_installments,0.002487916171233805,Random Forest
+gap_acceleration,0.001356825237816751,Random Forest
+order_interval_variability,0.000830762555806109,Random Forest
+avg_delivery_delay_days_missing,0.00024272143465104988,Random Forest
+avg_review_score_missing,0.00015303881975656784,Random Forest
+order_count,0.6457353830337524,XGBoost
+product_diversity,0.1932796835899353,XGBoost
+recency_days,0.08265998214483261,XGBoost
+gap_ratio,0.03990405425429344,XGBoost
+orders_per_month,0.020684057846665382,XGBoost
+customer_lifetime_days,0.0050618634559214115,XGBoost
+avg_order_value,0.003919240087270737,XGBoost
+total_spent,0.003356263041496277,XGBoost
+spend_per_order,0.002541271038353443,XGBoost
+avg_review_score,0.0006890659569762647,XGBoost
+spend_per_day,0.0005518824327737093,XGBoost
+min_days_between_orders,0.0004913106677122414,XGBoost
+max_days_between_orders,0.00041095554479397833,XGBoost
+avg_installments,0.00031188520370051265,XGBoost
+avg_days_between_orders,0.00028656452195718884,XGBoost
+avg_delivery_delay_days,0.00011650776286842301,XGBoost
+gap_acceleration,0.0,XGBoost
+order_interval_variability,0.0,XGBoost
+avg_review_score_missing,0.0,XGBoost
+avg_delivery_delay_days_missing,0.0,XGBoost
