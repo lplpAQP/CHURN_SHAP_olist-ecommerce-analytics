@@ -75,7 +75,7 @@ olist-ecommerce-analytics/
 │       └── clv/
 │
 └── docs/
-
+```
 
 ## Key Outputs
 - Churn scores
