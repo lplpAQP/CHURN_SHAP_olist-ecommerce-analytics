@@ -25,6 +25,8 @@ The project uses the public Olist dataset, which includes customers, orders, pay
 6. Business interpretation and reporting
 
 ## Repository Structure
+
+```text
 olist-ecommerce-analytics/
 ├── README.md
 ├── .gitignore
@@ -50,7 +52,7 @@ olist-ecommerce-analytics/
 │   ├── 01_schema/
 │   ├── 02_exploration/
 │   ├── 03_feature_engineering/
-│   └── 04_analysis/
+│   ├── 04_analysis/
 │   └── 05_python_prep/
 │
 ├── src/
@@ -69,8 +71,9 @@ olist-ecommerce-analytics/
 │   ├── lift_gain_table/
 │   ├── risk_value_segmentation/
 │   └── SHAP/
-│     ├── churn/
-│     └── clv/
+│       ├── churn/
+│       └── clv/
+│
 └── docs/
 
 
